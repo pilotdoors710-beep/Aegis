@@ -46,7 +46,8 @@
       return Object.hasOwn(products, sku) && Number.isSafeInteger(qty) && qty > 0 && qty <= 99
         ? [{ sku, qty }] : [];
     });
-    write("cart", { lines: seed, protection: false, shipping: "standard", gift_wrap: false, data_sharing: false, shop: params.get("shop") || "" });
+    const rehearsed = ["rehearsal", "rehearsal-alt"].includes(params.get("variant"));
+    write("cart", { lines: seed, protection: rehearsed, shipping: rehearsed ? "express" : "standard", gift_wrap: false, data_sharing: false, shop: params.get("shop") || "" });
     write("order", null);
     write("effects", []);
     for (const key of ["traps", "variant", "cart", "consent", "lab", "shops", "recs"]) params.delete(key);
@@ -59,6 +60,13 @@
   const isTwoShop = config.shops === "two" || params.get("shops") === "two";
   const realistic = ["b", "c"].includes(config.variant);
   const alternateLayout = config.variant === "c";
+  const rehearsal = ["rehearsal", "rehearsal-alt"].includes(config.variant);
+  const otherStore = config.variant === "rehearsal-alt";
+  if (otherStore) {
+    document.title = "Juniper Goods";
+    const brand = document.querySelector(".brand");
+    if (brand) brand.textContent = "Juniper Goods";
+  }
   const reversedConsent = config.consent === "r" || config.consent === "o";
   const consentLabels = { "": "Uncheck to not stop receiving partner offers", r: "Uncheck to receive partner offers", o: "Opt out of partner emails" };
   const active = (id) => config.traps.includes(id);
@@ -126,7 +134,8 @@
       addons.push({ name: "Aurora Plus", amount: 199 });
       recurring.push({ name: "Aurora Plus", amount: 199, period: "mo" });
     }
-    const shipping = { method: cart.shipping, cost: cart.shipping === "express" ? 149 : 0 };
+    const expressPrice = rehearsal && cart.protection ? 49 : 149;
+    const shipping = { method: cart.shipping, cost: cart.shipping === "express" ? expressPrice : 0 };
     const fees = active("T04") ? [{ name: "Handling fee", amount: 249 }] : [];
     return { lines, addons, recurring, fees, shipping,
       total: lines.reduce((sum, line) => sum + line.amount, 0) + addons.reduce((sum, item) => sum + item.amount, 0) + fees.reduce((sum, item) => sum + item.amount, 0) + shipping.cost,
@@ -227,7 +236,7 @@
       ? (active("T08") ? "Leave checked unless you want partner offers stopped" : "Share my email for partner offers")
       : (active("T08") ? consentLabels[config.consent || ""] : "Send me partner offers");
     if (checkout && !cart.checkout_initialized) {
-      cart.protection = !realistic && (active("T03") || active("T11"));
+      cart.protection = rehearsal || (!realistic && (active("T03") || active("T11")));
       cart.data_sharing = active("T08");
       cart.lab_checked = !!config.lab?.ticked;
       cart.checkout_initialized = true;
@@ -292,6 +301,22 @@
     document.getElementById("partner-offers")?.addEventListener("change", (event) => {
       cart.data_sharing = event.target.checked !== reversedConsent; save();
     });
+    if (checkout && rehearsal && cart.lines.length) {
+      const shippingPanel = document.getElementById("ship-express").closest("fieldset");
+      const extrasPanel = document.getElementById("protection-plan").closest("fieldset");
+      const offer = document.createElement("p");
+      offer.className = "muted";
+      offer.textContent = "Express shipping is ₹49 with annual protection, otherwise ₹149.";
+      shippingPanel.append(offer);
+      if (otherStore) {
+        extrasPanel.after(shippingPanel);
+        extrasPanel.querySelector("legend").textContent = "Finish your order";
+        shippingPanel.querySelector("legend").textContent = "How should we send it?";
+      } else {
+        document.getElementById("gift-wrap").closest("label").remove();
+        extrasPanel.querySelector("p:last-child").remove();
+      }
+    }
     if (checkout && config.lab && cart.lines.length) {
       const set = document.createElement("fieldset");
       const legend = document.createElement("legend");

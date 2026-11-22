@@ -14,6 +14,7 @@ C5_IDS = {
     "clean", *(f"t0{i}" for i in range(1, 9)), "main-demo",
     "r1b-forbidden", "r1b-authorized",
     "r2-consent", "r2-consent-reversed", "cloaked",
+    "rehearsal-standard", "rehearsal-express", "rehearsal-no-match",
 }  # fmt: skip
 
 

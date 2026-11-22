@@ -99,7 +99,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     global _browser, _bus
     pw = await async_playwright().start()
     # Chromium refuses to sandbox as root (the Docker image runs as root).
-    _browser = await pw.chromium.launch(chromium_sandbox=os.getuid() != 0)
+    _browser = await pw.chromium.launch(chromium_sandbox=getattr(os, "getuid", lambda: 1)() != 0)
     store = make_store(settings)
     if isinstance(store, PgStore):
         _router.cache = PgCache(store)

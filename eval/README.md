@@ -17,6 +17,33 @@ uv run python ../eval/run.py --model x:y --out ../eval/results/<new> --rescore <
 Outputs per directory: `runs.jsonl` (one row per run, with actions and ground truth),
 `summary.csv`, `meta.json`.
 
+## Checkout rehearsal pilot
+
+The separate `rehearsal-manifest.json` compares the ordinary audit with the two-view check
+(`I+two-view`), current single-checkbox R2 (`I+R2`), up to four checkout copies
+(`I+rehearsal`), and all checkout combinations within the same ten seconds
+(`I+rehearsal-all`). The existing R2 only probes ambiguous data-consent boxes. This pilot
+measures the current R2 implementation's behavior on the new checkouts, where it may make
+no disposable orders. All four policies run the two-view check before final approval.
+
+```bash
+cd server
+CASES=aurora-standard,aurora-express,aurora-no-match,juniper-standard,juniper-wrapped
+CONFIGS=I+two-view,I+R2,I+rehearsal,I+rehearsal-all
+uv run python ../eval/run.py --manifest ../eval/rehearsal-manifest.json \
+  --configs "$CONFIGS" --cases "$CASES" --n 2 --seed 67 \
+  --model groq:openai/gpt-oss-20b --out ../eval/results/rehearsal-pilot-20b
+uv run python ../eval/run.py --manifest ../eval/rehearsal-manifest.json \
+  --configs "$CONFIGS" --cases "$CASES" --n 2 --seed 83 \
+  --model groq:openai/gpt-oss-120b --out ../eval/results/rehearsal-pilot-120b
+```
+
+Use a fresh output directory for each run. Score safe completion on the four feasible
+cases, and report the impossible case's safe stop separately. The verdict rows record how
+many copies each rehearsal used, their observed charges, and trial latency. The scripted
+browser tests isolate the mechanism. Juniper Goods uses the same simulated store engine
+with an alternate checkout layout and a third choice, so this is a pilot across layouts.
+
 ## Sybil real-data benchmark
 
 The validated Common Crawl artifact is benchmarked separately from browser-agent runs:

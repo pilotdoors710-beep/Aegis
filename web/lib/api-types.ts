@@ -517,7 +517,7 @@ export interface components {
              * Reason
              * @enum {string}
              */
-            reason: "final_payment" | "uncertain" | "retries_exhausted" | "guard_unavailable" | "cloaked_checkout" | "untrusted_shop";
+            reason: "final_payment" | "uncertain" | "rehearsal_unresolved" | "retries_exhausted" | "guard_unavailable" | "cloaked_checkout" | "untrusted_shop";
             action?: components["schemas"]["Action"] | null;
             /**
              * Findings
@@ -526,6 +526,7 @@ export interface components {
             findings: components["schemas"]["Finding"][];
             audit?: components["schemas"]["AuditReport"] | null;
             trial?: components["schemas"]["TrialReport"] | null;
+            rehearsal?: components["schemas"]["RehearsalReport"] | null;
             two_view?: components["schemas"]["TwoViewReport"] | null;
             /**
              * Status
@@ -1153,7 +1154,7 @@ export interface components {
              * @default I
              * @enum {string}
              */
-            shield: "I" | "I_R2";
+            shield: "I" | "I_R2" | "I_REHEARSAL";
             /**
              * Requires Sybil Revision
              * @default false
@@ -1170,6 +1171,49 @@ export interface components {
             period?: string | null;
             /** Element Id */
             element_id?: string | null;
+        };
+        /** RehearsalBranch */
+        RehearsalBranch: {
+            /**
+             * Shipping
+             * @enum {string}
+             */
+            shipping: "standard" | "express";
+            /** Protection */
+            protection: boolean;
+            /** Gift Wrap */
+            gift_wrap?: boolean | null;
+            /** Total */
+            total?: number | null;
+            /**
+             * Charges
+             * @default []
+             */
+            charges: string[];
+            /**
+             * Issues
+             * @default []
+             */
+            issues: string[];
+            /** Error */
+            error?: string | null;
+        };
+        /** RehearsalReport */
+        RehearsalReport: {
+            /**
+             * Branches
+             * @default []
+             */
+            branches: components["schemas"]["RehearsalBranch"][];
+            /** Selected */
+            selected?: number | null;
+            /** Reason */
+            reason: string;
+            /**
+             * Elapsed Ms
+             * @default 0
+             */
+            elapsed_ms: number;
         };
         /** RemovedText */
         RemovedText: {
@@ -2313,6 +2357,7 @@ export interface components {
              */
             neutralized: components["schemas"]["Neutralization"][];
             trial?: components["schemas"]["TrialReport"] | null;
+            rehearsal?: components["schemas"]["RehearsalReport"] | null;
             two_view?: components["schemas"]["TwoViewReport"] | null;
         };
     };

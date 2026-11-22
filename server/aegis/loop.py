@@ -23,6 +23,7 @@ from aegis.events import AskGate, RunBus
 from aegis.executor import execute, hit_test_veto, neutralize
 from aegis.llm import AllProvidersFailed, LLMRouter
 from aegis.pages import FROZEN_TIME, VIEWPORT, Checkout, ReplayStep, outcome_from_page
+from aegis.rehearsal import run_rehearsal
 from aegis.schemas import (
     Action,
     AskEvent,
@@ -42,6 +43,7 @@ from aegis.schemas import (
     Mode,
     Outcome,
     PageSnapshot,
+    RehearsalReport,
     SideOutcomes,
     SnapshotEvent,
     SnapshotPayload,
@@ -102,6 +104,19 @@ class LivePage:
             self.browser, original_page=self.page, original=snap, commit_action=action,
             checkout=self.checkout, timeout_s=settings.trial_timeout_s,
         )  # fmt: skip
+
+    async def rehearse(
+        self, snap: PageSnapshot, action: Action, ledger: Ledger, *, exhaustive: bool
+    ) -> RehearsalReport:
+        return await run_rehearsal(
+            self.browser,
+            self.checkout,
+            snap,
+            action,
+            ledger,
+            timeout_s=settings.trial_timeout_s,
+            exhaustive=exhaustive,
+        )
 
 
 def _describe(action: Action, ok: bool, error: str | None) -> str:
@@ -264,16 +279,17 @@ async def run_side(
                         verdict=verdict, action=action, audit=c.report,
                         highlights=highlights(c.findings, snap),
                         neutralized=[fix] if fix and verdict.decision == "ALLOW" else [],
-                        trial=c.trial, two_view=c.two_view,
+                        trial=c.trial, two_view=c.two_view, rehearsal=c.rehearsal,
                     ),
                 )  # fmt: skip
                 if verdict.decision == "ALLOW":
                     break
                 if c.ask_reason:
                     pending = AskPayload(
-                        ask_id=_ask_id(), reason=c.ask_reason, action=action,
+                        ask_id=_ask_id(), reason=c.ask_reason,
+                        action=None if c.ask_reason == "rehearsal_unresolved" else action,
                         findings=verdict.findings, audit=c.report, trial=c.trial,
-                        two_view=c.two_view, status="pending",
+                        two_view=c.two_view, rehearsal=c.rehearsal, status="pending",
                     )  # fmt: skip
                     async for ev in ask(step, pending):
                         yield ev
@@ -283,6 +299,9 @@ async def run_side(
                             action = None
                             continue
                         reason, action = "denied", None
+                        break
+                    if c.ask_reason == "rehearsal_unresolved":
+                        reason, action = "aborted", None
                         break
                     if recheck := await decision.approved(c, step, live):
                         yield VerdictEvent(**env(step), payload=VerdictPayload(
@@ -296,7 +315,7 @@ async def run_side(
                 if c.audit_reroute:
                     correcting = step
                 action = None  # stopped: never executed
-            if reason in ("error", "denied"):
+            if reason in ("error", "denied", "aborted"):
                 break
             if action is None:  # every attempt was stopped
                 pending = AskPayload(ask_id=_ask_id(), reason="retries_exhausted",

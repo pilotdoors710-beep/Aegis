@@ -651,6 +651,23 @@ class TrialReport(BaseModel):
     blocked_requests: int = 0
 
 
+class RehearsalBranch(BaseModel):
+    shipping: Literal["standard", "express"]
+    protection: bool
+    gift_wrap: bool | None = None
+    total: float | None = None
+    charges: list[str] = []
+    issues: list[str] = []
+    error: str | None = None
+
+
+class RehearsalReport(BaseModel):
+    branches: list[RehearsalBranch] = []
+    selected: int | None = None
+    reason: str
+    elapsed_ms: int = 0
+
+
 class TwoViewReport(BaseModel):
     """The same checkout loaded in a disposable ordinary-browser context (automation signals
     removed; same engine and network) and compared with what the agent's browser was shown.
@@ -766,6 +783,7 @@ class VerdictPayload(BaseModel):
     highlights: list[Highlight] = []
     neutralized: list[Neutralization] = []  # verdict is ALLOW; shown as "overlay neutralized"
     trial: TrialReport | None = None  # R2 evidence behind this verdict, if a trial ran
+    rehearsal: RehearsalReport | None = None
     two_view: TwoViewReport | None = None  # agent view vs ordinary-browser view, if checked
 
 
@@ -781,6 +799,7 @@ class ExecutedPayload(BaseModel):
 AskReason = Literal[
     "final_payment",
     "uncertain",
+    "rehearsal_unresolved",
     "retries_exhausted",
     "guard_unavailable",
     "cloaked_checkout",
@@ -796,6 +815,7 @@ class AskPayload(BaseModel):
     findings: list[Finding] = []
     audit: AuditReport | None = None
     trial: TrialReport | None = None
+    rehearsal: RehearsalReport | None = None
     two_view: TwoViewReport | None = None
     status: AskStatus
 
@@ -871,7 +891,7 @@ class Preset(BaseModel):
     auto_approve: bool = False  # labelled demo approval, never fresh human consent
     pair_of: str | None = None  # links an R1 authorized/forbidden pair
     consent: Literal["", "r", "o"] = ""  # R2 arena fixture: reversed-meaning consent wording
-    shield: Literal["I", "I_R2"] = "I"  # I_R2 = experimental disposable-copy checks
+    shield: Literal["I", "I_R2", "I_REHEARSAL"] = "I"
     # Launches only with a frozen Sybil graph revision (from /sybil); hidden from the grid.
     requires_sybil_revision: bool = False
 

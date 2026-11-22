@@ -95,7 +95,7 @@ The step order lives in one place, `aegis/shield.py`.
 - Fail-closed checks and the final human approval gate stay on in full Aegis, even if an optional module fails.
 
 ### R2: disposable consent trials
-Resolves an ambiguous checkbox by observing both alternatives instead of trusting its label. **Status: shipped (gate GO, see `eval/README.md`); effectiveness study (I vs I+R2) not yet run, so no effectiveness claim.**
+Resolves an ambiguous checkbox by observing both alternatives. **Status: shipped.** The six-case exploratory I vs I+R2 comparison and its limits are in `eval/README.md`.
 
 - One ambiguous binary control at a time on the resettable arena checkout. Reproduce the checkout in two fresh contexts by deterministic replay; verify initial fields match.
 - One copy keeps the control on, the other off; run the simulated checkout in each; compare visible confirmations against the ledger. One uniquely satisfies it → evidenced correction hint. Both → no violation. Neither / ambiguous → ASK.
@@ -103,6 +103,13 @@ Resolves an ambiguous checkbox by observing both alternatives instead of trustin
 - **Containment:** arena only, synthetic data, network restricted to arena origins, no payment credentials, no downloads.
 - **Evidence boundary:** only browser-visible confirmations, never trap IDs, private JS state or evaluator labels.
 - **Budget:** one two-branch trial per audited state, no LLM inside, 10 s timeout, latency reported separately from the fast-detector budget. Timeout/mismatch → uncertain → human fallback.
+
+### Checkout rehearsal (experimental)
+
+- A separate shield configuration tests combinations of shipping and protection in disposable arena copies. A second checkout layout adds gift wrap. The shield uses visible controls and receipts and checks each receipt against the frozen Ledger.
+- Try the current settings first, followed by settings with the fewest changes. The budgeted mode tests up to four combinations in ten seconds. The exhaustive evaluation mode can test up to eight within the same time limit.
+- A verified alternative produces an agent correction hint. Final approval requires the original checkout to pass the audit and agree with the tested settings and price. If no tested combination can be verified, the review ends without placing an order.
+- The console shows the tested receipts during approval and in replay. The rehearsal evaluation has a separate manifest and approval policy matching the existing harness.
 
 ---
 

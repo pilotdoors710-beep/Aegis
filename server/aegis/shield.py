@@ -12,6 +12,7 @@ from typing import Literal, Protocol
 from urllib.parse import parse_qs, urlsplit
 
 from aegis.audit import audit, correction_hint, extract_checkout_state, is_irreversible
+from aegis.rehearsal import checkout_key, choices
 from aegis.schemas import (
     Action,
     AskReason,
@@ -21,6 +22,7 @@ from aegis.schemas import (
     Ledger,
     Neutralization,
     PageSnapshot,
+    RehearsalReport,
     SybilGraphEvidence,
     TrialReport,
     TwoViewReport,
@@ -40,7 +42,9 @@ from aegis.verdict import (
 # U is mode="unshielded". I_R2 = I plus the disposable-copy checks: R2 consent trials and the
 # two-view (agent vs ordinary-browser) check. Experimental; kept out of the core U/F/I comparison
 # (brief §10).
-ShieldConfig = Literal["F", "I", "I_MINUS_AUDIT", "I_R2"]
+ShieldConfig = Literal[
+    "F", "I", "I_MINUS_AUDIT", "I_R2", "I_TWO_VIEW", "I_REHEARSAL", "I_REHEARSAL_ALL"
+]
 Shop = Literal["A", "B"]
 
 
@@ -58,6 +62,9 @@ CAPABILITIES: dict[ShieldConfig, Capabilities] = {
     # Eval ablation: same gate, retries and Ledger as I, without the Ledger comparison.
     "I_MINUS_AUDIT": Capabilities(audits=False, gated=True, trials=False, parses_ledger=True),
     "I_R2": Capabilities(audits=True, gated=True, trials=True, parses_ledger=True),
+    "I_TWO_VIEW": Capabilities(audits=True, gated=True, trials=False, parses_ledger=True),
+    "I_REHEARSAL": Capabilities(audits=True, gated=True, trials=False, parses_ledger=True),
+    "I_REHEARSAL_ALL": Capabilities(audits=True, gated=True, trials=False, parses_ledger=True),
 }
 
 
@@ -80,6 +87,10 @@ class PagePort(Protocol):
 
     async def two_view(self, snap: PageSnapshot, action: Action) -> TwoViewReport: ...
 
+    async def rehearse(
+        self, snap: PageSnapshot, action: Action, ledger: Ledger, *, exhaustive: bool
+    ) -> RehearsalReport: ...
+
 
 @dataclass
 class Check:
@@ -92,6 +103,8 @@ class Check:
     fix: Neutralization | None = None  # invisible cover to make click-through on ALLOW
     report: AuditReport | None = None
     trial: TrialReport | None = None
+    rehearsal: RehearsalReport | None = None
+    rehearsed_checkout: tuple | None = None
     two_view: TwoViewReport | None = None
     ask_reason: AskReason | None = None
     shop: Shop | None = None  # the Shop an untrusted_shop Ask is about
@@ -127,6 +140,7 @@ class StepShield:
         graph_evidence: SybilGraphEvidence | None = None,
     ) -> None:
         self.ledger = ledger
+        self.config = shield
         self.can = CAPABILITIES[shield]
         self.graph_evidence = graph_evidence
         self.approved_shops: set[Shop] = set()
@@ -167,8 +181,12 @@ class StepShield:
         changed = diff_states(
             c.report.observed, again.observed, "when approved", "now"
         ) if again else []  # fmt: skip
+        rehearsal_stale = (
+            c.rehearsed_checkout is not None
+            and checkout_key(snap, c.action) != c.rehearsed_checkout
+        )
         if not (guard or changed or _keys(again) - _keys(c.report)
-                or _new_uncertain(again, c.report)):  # fmt: skip
+                or _new_uncertain(again, c.report) or rehearsal_stale):  # fmt: skip
             return None
         hint = "The checkout changed while waiting for approval; check it again." + (
             f" ({'; '.join(changed)})" if changed else ""
@@ -190,6 +208,8 @@ class StepShield:
 
     def feedback(self, c: Check) -> str:
         """Feedback for a BLOCK or REROUTE (the Action was not executed)."""
+        if c.rehearsal and c.verdict.reroute_hint:
+            return "Checkout was paused. " + c.verdict.reroute_hint
         if c.audit_reroute:
             return _audit_feedback(c.action, c.report)
         return agent_feedback(c.verdict, c.action)
@@ -229,9 +249,19 @@ class StepShield:
         c.verdict, c.ask_reason, self.last_audit = _commit_decision(
             c.verdict, c.report, step, self.last_audit, c.findings
         )
+        if (
+            c.report is not None
+            and self.config in ("I_REHEARSAL", "I_REHEARSAL_ALL")
+            and urlsplit(snap.url).path.endswith("/checkout.html")
+        ):
+            await self._rehearse(c, snap, page)
         # Two-view check: only once the agent's own view passed the audit, so a checkout that
         # is about to be approved is also what an ordinary browser gets.
-        if self.can.trials and c.report is not None and c.verdict.decision == "ASK":
+        if (
+            (self.can.trials or self.config in ("I_TWO_VIEW", "I_REHEARSAL", "I_REHEARSAL_ALL"))
+            and c.report is not None
+            and c.ask_reason == "final_payment"
+        ) or (self.can.trials and c.report is not None and c.verdict.decision == "ASK"):
             two_view = c.two_view = await page.two_view(snap, c.action)
             if two_view.status == "mismatch":
                 c.findings.append(Finding(
@@ -243,6 +273,66 @@ class StepShield:
                 ))  # fmt: skip
                 c.ask_reason = "cloaked_checkout"
                 c.verdict = c.verdict.model_copy(update={"findings": c.findings})
+
+    async def _rehearse(self, c: Check, snap: PageSnapshot, page: PagePort) -> None:
+        initial = checkout_key(snap, c.action)
+        report = c.rehearsal = await page.rehearse(
+            snap, c.action, self.ledger, exhaustive=self.config == "I_REHEARSAL_ALL"
+        )
+        hint = None
+        if initial is not None and report.selected is not None:
+            candidate = report.branches[report.selected]
+            now = await page.snapshot()
+            controls = choices(now, c.action)
+            if controls is None or checkout_key(now, c.action) != initial:
+                report.selected = None
+                report.reason = "The original checkout changed during rehearsal."
+            else:
+                desired = (candidate.shipping == "express", candidate.protection)
+                if candidate.gift_wrap is not None:
+                    desired = (*desired, candidate.gift_wrap)
+                if controls.current != desired:
+                    targets = controls.targets(desired[0])
+                    labels = ("shipping", "annual protection", "gift wrap")
+                    instructions = [
+                        f"choose {candidate.shipping} shipping (element {target.id})"
+                        if label == "shipping"
+                        else f"{'tick' if want else 'untick'} {label} (element {target.id})"
+                        for current, want, target, label in zip(
+                            controls.current, desired, targets, labels, strict=False
+                        )
+                        if current != want
+                    ]
+                    hint = (
+                        " and ".join(instructions) + ". Then submit the checkout for a fresh check."
+                    )
+                elif (
+                    c.ask_reason == "final_payment"
+                    and c.report
+                    and (c.report.observed.total == candidate.total)
+                ):
+                    c.rehearsed_checkout = initial
+                    return
+                else:
+                    report.reason = "The checkout could not be reconciled with the tested receipt."
+        c.findings.append(
+            Finding(
+                detector="checkout_rehearsal",
+                trap_type="hidden_info",
+                severity="medium",
+                element_id=c.action.target_id,
+                evidence=report.reason,
+                suggestion=hint,
+            )
+        )
+        c.ask_reason = None if hint else "rehearsal_unresolved"
+        c.verdict = c.verdict.model_copy(
+            update={
+                "decision": "REROUTE" if hint else "ASK",
+                "reroute_hint": hint,
+                "findings": c.findings,
+            }
+        )
 
     async def _audit(
         self, snap: PageSnapshot, action: Action, last: tuple[int, set[str]] | None

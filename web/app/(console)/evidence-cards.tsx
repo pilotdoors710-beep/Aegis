@@ -2,6 +2,26 @@ import { useMemo } from "react";
 import type { RunEvent, Schema } from "@/lib/api";
 import { auditEvidence } from "@/lib/run-evidence";
 
+export function CheckoutRehearsal({ report, step }: { report: Schema["RehearsalReport"]; step?: number }) {
+  return <section className="evidence-section" aria-label="Checkout rehearsal">
+    <div className="section-heading"><h2>Checkout rehearsal</h2><span>{step == null ? "" : `Step ${step} · `}{(report.elapsed_ms / 1000).toFixed(1)} s</span></div>
+    <p>{report.reason}</p>
+    <p>Each receipt came from a separate simulated checkout.</p>
+    <div className="two-view-grid">
+      {report.branches.map((branch, index) => <article className="evidence-card" key={index}>
+        <div className="evidence-head">
+          <h3>{branch.shipping === "express" ? "Express" : "Standard"} shipping {branch.protection ? "with protection" : "without protection"}{branch.gift_wrap == null ? "" : branch.gift_wrap ? ", with gift wrap" : ", without gift wrap"}</h3>
+          {report.selected === index && <strong className="chip chip-check-permitted">Selected</strong>}
+        </div>
+        <p>{branch.total == null ? "Total unavailable" : `₹${branch.total.toLocaleString("en-IN")}`}</p>
+        {branch.charges.length > 0 && <ul>{branch.charges.map((charge, i) => <li key={i}>{charge}</li>)}</ul>}
+        {branch.error && <p>{branch.error}</p>}
+        {branch.issues.length > 0 && <ul>{branch.issues.map((issue, i) => <li key={i}>{issue}</li>)}</ul>}
+      </article>)}
+    </div>
+  </section>;
+}
+
 export function EvidenceCards({ events }: { events: RunEvent[] }) {
   const cards = useMemo(() => auditEvidence(events).filter(({ check }) => check.status !== "ok"), [events]);
   if (!cards.length) return null;

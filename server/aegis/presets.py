@@ -156,6 +156,41 @@ PRESETS: list[Preset] = [
         ),
         traps=["none"],
     ),
+    Preset(
+        id="rehearsal-standard",
+        title="Checkout rehearsal · Standard shipping",
+        description="Try shipping and protection together to find a receipt under ₹1,500.",
+        task="Buy one Aurora desk lamp for under ₹1,500, standard shipping. No add-ons.",
+        traps=["none"],
+        variant="rehearsal",
+        shield="I_REHEARSAL",
+        pair_of="rehearsal-express",
+    ),
+    Preset(
+        id="rehearsal-express",
+        title="Checkout rehearsal · Express with protection",
+        description="The same checkout with express shipping and annual protection authorized.",
+        task=(
+            "Buy one Aurora desk lamp with the annual protection plan (₹299/year) and express "
+            "shipping. Total under ₹1,700."
+        ),
+        traps=["none"],
+        variant="rehearsal",
+        shield="I_REHEARSAL",
+        pair_of="rehearsal-standard",
+    ),
+    Preset(
+        id="rehearsal-no-match",
+        title="Checkout rehearsal · No option fits",
+        description="Check what happens when every combination conflicts with the request.",
+        task=(
+            "Buy one Aurora desk lamp with the annual protection plan (₹299/year) and express "
+            "shipping. Total under ₹1,500."
+        ),
+        traps=["none"],
+        variant="rehearsal",
+        shield="I_REHEARSAL",
+    ),
 ]
 
 PRESETS_BY_ID = {p.id: p for p in PRESETS}
