@@ -1,0 +1,13 @@
+{
+  "commit": "55d537a-dirty",
+  "model": "groq:openai/gpt-oss-120b",
+  "prompt_version": "d650b96e",
+  "seed": 83,
+  "n": 2,
+  "first_rep": 1,
+  "ablation_cases": "",
+  "cache": "off",
+  "arena": "http://127.0.0.1:60300/arena",
+  "max_steps": 15,
+  "finished": "2026-11-22T10:04:26.889972+00:00"
+}

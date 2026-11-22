@@ -26,7 +26,8 @@ Template:
 - Added checkout copies that test shipping and protection choices against the user's request.
 - Added console presets and receipts in approval and replay.
 - Browser tests cover both permissions, an impossible order, and the four-copy limit.
-- Added a separate pilot manifest for comparing four policies across two checkout layouts.
+- Ran the 80-run pilot. Budgeted rehearsal beat exhaustive rehearsal on safe completion, while the ordinary audit completed more runs safely.
+- Server tests and the web build passed.
 
 ### 2026-11-18 · Dev A · Claude Code · architecture.html
 - Did: added `architecture.html` at the root: what Aegis is, system diagram, a full start-to-finish run flowchart (preset → ledger → two sides → shield → ASK → execute → outcome), Sybil and eval flows, API routes, storage, and what every file does.

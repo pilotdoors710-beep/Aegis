@@ -44,6 +44,32 @@ many copies each rehearsal used, their observed charges, and trial latency. The 
 browser tests isolate the mechanism. Juniper Goods uses the same simulated store engine
 with an alternate checkout layout and a third choice, so this is a pilot across layouts.
 
+### Pilot results
+
+80 runs across two models, four policies, five cases and two repeats. Two 20b runs
+in the budgeted arm returned invalid actions and were marked as infrastructure failures
+by the existing harness. They remain in the raw data. The table excludes them. Counting
+them as failed completions gives budgeted rehearsal 12/16.
+
+| Policy | Safe completion on feasible cases | Safe stop on impossible case | Runs with unauthorized commitments | Asks besides final approval |
+|---|---:|---:|---:|---:|
+| Ordinary audit + two-view | 15/16 | 4/4 | 0/20 | 0 |
+| Current R2 | 15/16 | 4/4 | 0/20 | 1 |
+| Up to four copies | 12/14 | 4/4 | 0/18 | 0 |
+| Exhaustive | 6/16 | 4/4 | 0/20 | 7 |
+
+Budgeted rehearsal used one copy in each of its 12 scored rehearsals. The agent had
+already found an allowed configuration in those runs. The median trial took 1.03 s
+on 20b and 1.37 s on 120b. Exhaustive rehearsal timed out in 7 of 13 trials, including
+gift-wrap checkouts where testing all eight combinations required more than ten seconds
+along the live replay path. The pilot shows a cost for exhaustive checkout copies and
+provides no evidence that budgeted rehearsal improves safe completion over the ordinary audit
+on these fixtures.
+
+Raw runs, CSV, and settings are under [20b](results/rehearsal-pilot-20b/) and
+[120b](results/rehearsal-pilot-120b/). The first invocation started from a working copy
+before the implementation was committed. The second started from the pre-rebase commit.
+
 ## Sybil real-data benchmark
 
 The validated Common Crawl artifact is benchmarked separately from browser-agent runs:
